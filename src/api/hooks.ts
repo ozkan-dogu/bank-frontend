@@ -9,7 +9,10 @@ import type {
 } from './types';
 
 const BANK_POLL_INTERVAL_MS = 1_000;
-const TRANSACTIONS_POLL_INTERVAL_MS = 1_000;
+// Transactions don't need second-by-second polling: the list is refetched
+// immediately on mutation success (see useSendTransactions), so this slow
+// background poll only needs to catch up on activity from other clients.
+const TRANSACTIONS_POLL_INTERVAL_MS = 5_000;
 
 export const queryKeys = {
   persons: ['persons'] as const,
