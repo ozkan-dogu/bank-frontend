@@ -8,22 +8,46 @@ It talks to the [`bank-backend`](https://github.com/ozkan-dogu/bank-backend) API
 responsible for processing those deposits concurrently and safely (see that repo's README for
 the concurrency strategy).
 
+## Live Demo
+
+Frontend:
+https://bank.ozkandogu.dev
+
+Backend:
+https://api-bank.ozkandogu.dev
+
+Swagger:
+https://api-bank.ozkandogu.dev/api/docs
+
 ## Features
 
 - Select multiple persons and enter a deposit amount for each
 - Send them all in a single batch via `POST /transactions`
 - Loading state while the batch is being processed, with the button disabled
 - Feedback on how many transactions succeeded/failed and how long processing took
+- Displays backend processing duration for each transaction batch
 - Live balance, refreshed every second via polling (`GET /bank`, `refetchInterval: 1000`)
-- Transaction history table (`GET /transactions`), newest first, also polled
+- Transaction history table (`GET /transactions`), newest first
+  - Loaded on page initialization
+  - Automatically refreshed after successful transaction submissions
+  - Periodically synchronized in the background
 - Loading / error / empty states throughout
 
 ## Architecture
 
 - **React + TypeScript + Vite** — fast dev server and build
 - **Material UI** — `Card`, `Table`, `Stack`, form controls; simple, clean, responsive layout
-- **TanStack Query (React Query)** — data fetching, caching, polling, and mutation state
-  (`isPending` drives the loading/disabled button state)
+- **TanStack Query (React Query)** — data fetching, caching, and mutation state
+  (`isPending` drives the loading/disabled button state):
+  - The bank balance is polled every second (`useBank`, `refetchInterval: 1000`) so the
+    displayed total stays live as other clients send transactions.
+  - The transaction history is invalidated and refetched immediately after a transaction
+    batch succeeds (`useSendTransactions`'s `onSuccess` calls `invalidateQueries` for both
+    the bank and transactions query keys), so the user sees their own submissions right away.
+  - On top of that, the transaction history is also polled in the background, but at a much
+    lower frequency (`useTransactions`, `refetchInterval: 5000`) — since it's already kept
+    fresh by the mutation-driven invalidation above, this slower poll only needs to catch up
+    on activity from other clients, which keeps unnecessary network traffic to a minimum.
 - A thin `src/api` layer: `client.ts` (fetch wrapper reading `VITE_API_BASE_URL`),
   `types.ts` (response/request shapes mirroring the backend DTOs), and `hooks.ts`
   (`usePersons`, `useBank`, `useTransactions`, `useSendTransactions`)
